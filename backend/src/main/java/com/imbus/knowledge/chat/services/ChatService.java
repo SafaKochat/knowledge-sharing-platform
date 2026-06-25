@@ -2,7 +2,8 @@ package com.imbus.knowledge.chat.services;
 
 import com.imbus.knowledge.User_Management.entities.User;
 import com.imbus.knowledge.User_Management.repositories.UserRepository;
-import com.imbus.knowledge.chat.dto.*;
+import com.imbus.knowledge.chat.dto.ChatDto;
+import com.imbus.knowledge.chat.dto.UserInfoDto;
 import com.imbus.knowledge.chat.entities.Chat;
 import com.imbus.knowledge.chat.exception.ChatNotFoundException;
 import com.imbus.knowledge.chat.repository.ChatRepository;
@@ -17,15 +18,15 @@ import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+
 @Service
 @RequiredArgsConstructor
 public class ChatService {
+
     private final ChatRepository chatRepository;
     private final UserRepository userRepository;
     private final UserPresenceService presenceService;
     private final SimpMessagingTemplate messagingTemplate;
-
-
 
     @Transactional(readOnly = true)
     public List<ChatDto> getUserChats(Long userId) {
@@ -37,14 +38,55 @@ public class ChatService {
 
     @Transactional(readOnly = true)
     public ChatDto getChatById(Long chatId, Long userId) {
-        if (!chatRepository.existsByIdAndParticipants_Id(chatId, userId)) {
+        if (!chatRepository.existsByIdAndParticipantsId(chatId, userId)) {
             throw new ChatNotFoundException("Access denied");
         }
-
-        return chatRepository.findById(chatId)
+        return chatRepository.findByIdWithParticipants(chatId)
                 .map(this::convertToDto)
                 .orElseThrow(() -> new ChatNotFoundException("Chat not found"));
     }
+
+    @Transactional
+    public ChatDto createChat(List<Long> participantIds, boolean isGroup, String groupName, Long creatorId) {
+        User creator = userRepository.findById(creatorId)
+                .orElseThrow(() -> new RuntimeException("Creator not found"));
+
+        Set<User> participants = new HashSet<>(userRepository.findAllById(participantIds));
+        participants.add(creator);
+
+        if (!isGroup && participants.size() != 2) {
+            throw new IllegalArgumentException("Direct chat must have exactly 2 participants (including creator)");
+        }
+
+        Chat chat = new Chat();
+        chat.setGroup(isGroup);
+        chat.setParticipants(participants);
+        chat.setCreatedAt(LocalDateTime.now());
+        chat.setLastActivity(LocalDateTime.now());
+
+        if (isGroup) {
+            chat.setName(groupName);
+        } else {
+            User other = participants.stream()
+                    .filter(p -> !p.getId().equals(creatorId))
+                    .findFirst()
+                    .orElseThrow(() -> new IllegalArgumentException("Could not find other participant"));
+            chat.setName(other.getName());
+        }
+
+        Chat savedChat = chatRepository.save(chat);
+
+        // Notify creator
+        messagingTemplate.convertAndSendToUser(
+                creatorId.toString(),
+                "/queue/chats",
+                Map.of("action", "created", "chatId", savedChat.getId())
+        );
+
+        return convertToDto(savedChat);
+    }
+
+    // --- DTO Conversion ---
 
     private ChatDto convertToDto(Chat chat) {
         return ChatDto.builder()
@@ -66,46 +108,5 @@ public class ChatService {
                 .avatarUrl(user.getAvatarUrl())
                 .online(presenceService.isUserOnline(user.getId()))
                 .build();
-    }
-    @Transactional
-    public ChatDto createChat(List<Long> participantIds, boolean isGroup, String groupName, Long creatorId) {
-        User creator = userRepository.findById(creatorId)
-                .orElseThrow(() -> new RuntimeException("Creator not found"));
-
-        Set<User> participants = new HashSet<>(userRepository.findAllById(participantIds));
-        participants.add(creator); // Always include creator
-
-        if (!isGroup && participants.size() != 2) {
-            throw new IllegalArgumentException("Direct chat must have exactly one other participant");
-        }
-
-        Chat chat = new Chat();
-        chat.setGroup(isGroup);
-        chat.setParticipants(participants);
-        chat.setCreatedAt(LocalDateTime.now());
-        chat.setLastActivity(LocalDateTime.now());
-
-        if (isGroup) {
-            chat.setName(groupName);
-        } else {
-            // For 1:1, name = other user's name
-            User other = participants.stream()
-                    .filter(p -> !p.getId().equals(creatorId))
-                    .findFirst()
-                    .map(p -> p)
-                    .orElseThrow();
-            chat.setName(other.getName());
-        }
-
-        Chat savedChat = chatRepository.save(chat);
-
-        // Notify participants via WebSocket
-        messagingTemplate.convertAndSendToUser(
-                creatorId.toString(),
-                "/queue/chats",
-                Map.of("action", "created", "chatId", savedChat.getId())
-        );
-
-        return convertToDto(savedChat);
     }
 }

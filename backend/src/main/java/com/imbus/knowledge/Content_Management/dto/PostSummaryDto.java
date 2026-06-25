@@ -5,6 +5,7 @@ import lombok.Builder;
 import lombok.Data;
 
 import java.util.List;
+import java.util.Set;
 
 @Data
 @Builder
@@ -17,7 +18,7 @@ public class PostSummaryDto {
     private Integer viewCount;
     private Integer likeCount;
     private Integer shareCount;
-    private List<String> tags;
+    private Set<String> tags;
     private AuthorDto author;
 
     // ✅ Convert Post → PostSummaryDto
@@ -33,7 +34,7 @@ public class PostSummaryDto {
                 .viewCount(post.getViewCount())
                 .likeCount(post.getLikeCount())
                 .shareCount(post.getShareCount())
-                .tags(post.getTags() != null ? post.getTags() : List.of())
+                .tags(post.getTags() != null ? post.getTags() : Set.of())
                 .author(AuthorDto.fromEntity(post.getAuthor()))
                 .build();
     }

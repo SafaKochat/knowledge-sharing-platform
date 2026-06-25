@@ -1,7 +1,9 @@
 package com.imbus.knowledge.chat.dto;
 
-import java.util.List;
+import lombok.Data;
 
+import java.util.List;
+@Data
 public class CreateChatRequest {
     private List<Long> participantIds;
     private String name;

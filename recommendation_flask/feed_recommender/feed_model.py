@@ -27,13 +27,13 @@ class MultilingualTextProcessor:
         self.french_stemmer = SnowballStemmer('french')
         self.english_stopwords = set(stopwords.words('english'))
         self.french_stopwords = set(stopwords.words('french'))
-
+        #detect language with langdetect
     def detect_language(self, text: str) -> str:
         try:
             return detect(text)
         except Exception:
             return 'en'
-
+#cleans and stems text per language
     def process_text(self, text: str) -> str:
         text = re.sub(r'<[^>]+>|[\U00010000-\U0010FFFF]', '', str(text))
         lang = self.detect_language(text)
@@ -168,6 +168,7 @@ class FinalHybridRecommender:
 
             weights = strengths[:len(item_indices)]
             weights = weights / (np.sum(weights) + 1e-9)
+            # weighted average embedding of liked content. 
             weighted_embeddings = self.embeddings[item_indices] * weights.reshape(-1, 1)
             user_embedding = np.sum(weighted_embeddings, axis=0)
             user_embedding = normalize(user_embedding.reshape(1, -1))[0]
@@ -180,7 +181,7 @@ class FinalHybridRecommender:
                 'language_preference': lang_dist
             }
 
-    # In feed_model.py
+    
     def recommend(self, user_id: str, top_n: int = 10) -> List[Dict]:
         try:
             if not self._data_loaded or user_id not in self.user_profiles:

@@ -626,7 +626,7 @@ import { apiClient } from '../api';
 const router = useRouter();
 const feedStore = useFeedStore();
 const authStore = useAuthStore();
-const refreshInterval = ref<NodeJS.Timeout | null>(null);
+const refreshInterval = ref<number | null>(null); 
 const lastRefreshTime = ref<Date>(new Date());
 const hasNewPosts = ref(false);
 const showRefreshButton = ref(false);
@@ -694,7 +694,7 @@ const refreshFeed = async () => {
 
 const setupAutoRefresh = () => {
   // Check for new posts every 30 seconds
-  refreshInterval.value = setInterval(checkForNewPosts, 30000);
+   refreshInterval.value = window.setInterval(checkForNewPosts, 30000);
 };
 
 // ✅ Function to add comment
@@ -1162,9 +1162,9 @@ onMounted(async () => {
 });
 
 onUnmounted(() => {
-  isMounted = false;
-  if (refreshInterval.value) {
-    clearInterval(refreshInterval.value);
+  if (refreshInterval.value !== null) {
+    window.clearInterval(refreshInterval.value);
+    refreshInterval.value = null;
   }
 });
 

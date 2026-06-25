@@ -1,5 +1,6 @@
 package com.imbus.knowledge.Content_Management.entities;
 
+import com.fasterxml.jackson.annotation.JsonBackReference;
 import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.imbus.knowledge.User_Management.entities.User;
 import jakarta.persistence.*;
@@ -22,8 +23,7 @@ public class Comment {
     private Long id;
 
     private String text;
-
-    @JsonIgnore
+    @JsonBackReference
     @ManyToOne
     @JoinColumn(name = "post_id")
     private Post post;

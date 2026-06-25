@@ -39,8 +39,10 @@ public class PostService {
 
 
 
+    // PostService.java
+    // PostService.java
     public Post getPostById(Long id) {
-        return postRepository.findWithDetailsById(id)
+        return postRepository.findById(id)
                 .orElseThrow(() -> new RuntimeException("Post not found"));
     }
 
@@ -71,7 +73,10 @@ public class PostService {
         post.setTitle(request.getTitle());
         post.setDescription(request.getDescription());
         post.setCategory(request.getCategory());
-        post.setTags(request.getTags());
+
+        // ✅ Convert List to Set
+        post.setTags(new HashSet<>(request.getTags()));
+
         post.setUpdatedAt(LocalDateTime.now());
 
         return postRepository.save(post);
@@ -88,39 +93,7 @@ public class PostService {
         post.setUpdatedAt(LocalDateTime.now());
         return postRepository.save(post);
     }
-    public List<PostResponse> getLatestPosts(Instant since, int limit, UserDetails userDetails) {
-        Pageable pageable = PageRequest.of(0, limit);
-        Page<Post> postPage;
 
-        if (since != null) {
-            postPage = postRepository.findLatestPosts(since, pageable);
-        } else {
-            postPage = postRepository.findAllByOrderByCreatedAtDesc(pageable);
-        }
-
-        List<Post> posts = postPage.getContent(); // ✅ Extract List from Page
-        if (posts.isEmpty()) {
-            return List.of();
-        }
-
-        // Get current user for favorite check
-        User user = null;
-        if (userDetails != null) {
-            user = userRepository.findById(((UserDetailsImpl) userDetails).getUser().getId()).orElse(null);
-        }
-
-        // Get favorite status for all posts in batch
-        Set<Long> favoritePostIds = new HashSet<>();
-        if (user != null) {
-            favoritePostIds.addAll(favoriteRepository.findPostIdsByUser(user.getId()));
-        }
-
-        // Map to PostResponse
-        return posts.stream().map(post -> {
-            boolean isFavorite = favoritePostIds.contains(post.getId());
-            return PostResponse.fromEntity(post, isFavorite);
-        }).collect(Collectors.toList());
-    }
 
     public void deletePost(Long postId, Long userId) {
         Post post = getPostById(postId);
@@ -272,7 +245,10 @@ public class PostService {
         post.setTitle(request.getTitle());
         post.setDescription(request.getDescription());
         post.setCategory(request.getCategory());
-        post.setTags(request.getTags());
+
+        // ✅ Convert List to Set
+        post.setTags(new HashSet<>(request.getTags()));
+
         post.setLinkUrl(request.getLinkUrl());
         post.setLinkPreview(LinkPreviewDto.fromDto(request.getLinkPreview()));
         post.setAuthor(author);

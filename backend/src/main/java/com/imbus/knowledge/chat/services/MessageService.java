@@ -4,7 +4,9 @@ import com.imbus.knowledge.User_Management.entities.User;
 import com.imbus.knowledge.User_Management.repositories.UserRepository;
 import com.imbus.knowledge.chat.dto.*;
 import com.imbus.knowledge.chat.entities.*;
-import com.imbus.knowledge.chat.exception.*;
+import com.imbus.knowledge.chat.exception.ChatNotFoundException;
+import com.imbus.knowledge.chat.exception.FileUploadException;
+import com.imbus.knowledge.chat.exception.MessageNotFoundException;
 import com.imbus.knowledge.chat.repository.*;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
@@ -18,6 +20,7 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class MessageService {
+
     private final MessageRepository messageRepository;
     private final ChatRepository chatRepository;
     private final UserRepository userRepository;
@@ -70,8 +73,7 @@ public class MessageService {
         if (!chatRepository.existsByIdAndParticipantsId(chatId, userId)) {
             throw new ChatNotFoundException("Access denied");
         }
-
-        return messageRepository.findByChatIdOrderBySentAtDesc(chatId).stream()
+        return messageRepository.findByChat_IdOrderBySentAtAsc(chatId).stream()
                 .map(this::convertToDto)
                 .collect(Collectors.toList());
     }
@@ -81,6 +83,8 @@ public class MessageService {
         messageRepository.updateReadStatus(chatId, userId, true);
     }
 
+    // --- DTO Conversion ---
+
     private MessageDto convertToDto(Message message) {
         return MessageDto.builder()
                 .id(message.getId())
@@ -89,20 +93,8 @@ public class MessageService {
                 .content(message.getContent())
                 .sentAt(message.getSentAt())
                 .read(message.isRead())
-                .replyTo(message.getReplyToMessage() == null ? null :
-                        MessagePreviewDto.builder()
-                                .id(message.getReplyToMessage().getId())
-                                .preview(getMessagePreview(message.getReplyToMessage().getContent()))
-                                .sentAt(message.getReplyToMessage().getSentAt())
-                                .sender(convertToUserDto(message.getReplyToMessage().getSender()))
-                                .build())
-                .attachment(message.getAttachment() == null ? null :
-                        AttachmentDto.builder()
-                                .type(message.getAttachment().getType())
-                                .url(message.getAttachment().getUrl())
-                                .name(message.getAttachment().getName())
-                                .size(message.getAttachment().getSize())
-                                .build())
+                .replyTo(message.getReplyToMessage() != null ? convertToMessagePreviewDto(message.getReplyToMessage()) : null)
+                .attachment(message.getAttachment() != null ? convertToAttachmentDto(message.getAttachment()) : null)
                 .build();
     }
 
@@ -112,6 +104,24 @@ public class MessageService {
                 .name(user.getName())
                 .avatarUrl(user.getAvatarUrl())
                 .online(presenceService.isUserOnline(user.getId()))
+                .build();
+    }
+
+    private MessagePreviewDto convertToMessagePreviewDto(Message message) {
+        return MessagePreviewDto.builder()
+                .id(message.getId())
+                .preview(getMessagePreview(message.getContent()))
+                .sentAt(message.getSentAt())
+                .sender(convertToUserDto(message.getSender()))
+                .build();
+    }
+
+    private AttachmentDto convertToAttachmentDto(Attachment attachment) {
+        return AttachmentDto.builder()
+                .type(attachment.getType())
+                .url(attachment.getUrl())
+                .name(attachment.getName())
+                .size(attachment.getSize())
                 .build();
     }
 

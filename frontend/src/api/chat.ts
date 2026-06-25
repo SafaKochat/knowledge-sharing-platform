@@ -40,7 +40,6 @@ async createChat(participantIds: number[]): Promise<Chat> {
   const authStore = useAuthStore();
   const response = await apiClient.post('/chats', {
     participantIds,
-    creatorId: authStore.user?.id
   });
   return response.data;
 },

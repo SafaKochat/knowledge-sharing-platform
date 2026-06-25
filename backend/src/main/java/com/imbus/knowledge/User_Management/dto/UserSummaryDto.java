@@ -23,10 +23,18 @@ public class UserSummaryDto {
     private String initials;
 
     // ✅ Add this factory method
+    // UserSummaryDto.java
     public static UserSummaryDto fromUser(User user) {
+        if (user == null) {
+            return UserSummaryDto.builder()
+                    .id(0L)
+                    .name("Unknown")
+                    .role(UserRole.USER)  // ✅ Pass enum, not string
+                    .build();
+        }
         return UserSummaryDto.builder()
                 .id(user.getId())
-                .name(user.getName())
+                .name(user.getName() != null ? user.getName().trim() : "Unknown")
                 .email(user.getEmail())
                 .bio(user.getBio())
                 .location(user.getLocation())
@@ -34,7 +42,7 @@ public class UserSummaryDto {
                 .github(user.getGithub())
                 .linkedin(user.getLinkedin())
                 .avatarUrl(user.getAvatarUrl())
-                .role(user.getRole())
+                .role(user.getRole() != null ? user.getRole() : UserRole.USER)  // ✅ Pass enum
                 .initials(user.getInitials())
                 .build();
     }

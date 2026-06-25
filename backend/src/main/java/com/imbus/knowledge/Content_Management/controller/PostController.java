@@ -9,6 +9,7 @@ import com.imbus.knowledge.Content_Management.repositories.FavoriteRepository;
 import com.imbus.knowledge.Content_Management.repositories.PostRepository;
 import com.imbus.knowledge.Content_Management.services.ContentImageStorageService;
 import com.imbus.knowledge.Content_Management.services.PostService;
+import com.imbus.knowledge.User_Management.dto.UserSummaryDto;
 import com.imbus.knowledge.User_Management.entities.User;
 import com.imbus.knowledge.User_Management.repositories.UserRepository;
 import com.imbus.knowledge.User_Management.security.UserDetailsImpl;
@@ -29,6 +30,7 @@ import java.time.Instant;
 import java.time.LocalDateTime;
 import java.time.ZoneOffset;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.stream.Collectors;
 
@@ -180,36 +182,35 @@ public class PostController {
         return ResponseEntity.noContent().build();
     }
 
-    // In PostController.java
+
     @GetMapping("/{id}")
-    public ResponseEntity<PostResponse> getPostById(
+    public ResponseEntity<?> getPostById(
             @PathVariable Long id,
             @AuthenticationPrincipal UserDetailsImpl userDetails) {
 
         try {
             log.info("Fetching post with ID: {}", id);
 
-            Optional<Post> postOpt = postRepository.findWithDetailsById(id);
-            if (postOpt.isEmpty()) {
-                return ResponseEntity.notFound().build();
-            }
-
-            Post post = postOpt.get();
+            Post post = postService.getPostById(id);
             postService.incrementViewCount(id);
 
             User user = userDetails != null ? userRepository.findById(userDetails.getUser().getId()).orElse(null) : null;
-            boolean isFavorite = user != null &&
-                    favoriteRepository.existsByUserAndPost(user, post);
+            boolean isFavorite = user != null && favoriteRepository.existsByUserAndPost(user, post);
 
-            PostResponse response = PostResponse.fromEntity(post, isFavorite);
+            // ✅ Load reaction counts
+            Map<String, Long> reactionCounts = postService.getReactionCounts(post.getId());
+
+            // ✅ Build response — let DTO handle nulls
+            PostResponse response = PostResponse.fromEntity(post, isFavorite, reactionCounts);
             return ResponseEntity.ok(response);
 
         } catch (Exception e) {
             log.error("Server error fetching post ID: {}", id, e);
-            return ResponseEntity.status(500).body(null);
+            return ResponseEntity.status(500).body(
+                    Map.of("error", "Failed to load post", "details", e.getMessage())
+            );
         }
     }
-
     // ✅ React to Post
     @PostMapping("/{postId}/react")
     public ResponseEntity<?> reactToPost(
@@ -232,22 +233,8 @@ public class PostController {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("Failed to react");
         }
     }
-    // ✅ Get Newest Posts Since Last Refresh
-    // PostController.java
-    @GetMapping("/latest")
-    public ResponseEntity<List<PostResponse>> getLatestPosts(
-            @RequestParam(value = "since", required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) Instant since,
-            @RequestParam(value = "limit", defaultValue = "20") int limit,
-            @AuthenticationPrincipal UserDetailsImpl userDetails) { // ✅ Use UserDetailsImpl
 
-        try {
-            List<PostResponse> latestPosts = postService.getLatestPosts(since, limit, userDetails);
-            return ResponseEntity.ok(latestPosts);
-        } catch (Exception e) {
-            log.error("Failed to load latest posts", e);
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).build();
-        }
-    }
+
 
 
 

@@ -17,7 +17,7 @@ CORS(app, origins=["http://localhost:5173"], supports_credentials=True)
 
 # Initialize recommender
 recommender = ContentRecommender(use_faiss=True)
-
+#Load Model Data at Startup
 def load_model_data():
     """Load model data from Spring Boot API and initialize recommender."""
     try:

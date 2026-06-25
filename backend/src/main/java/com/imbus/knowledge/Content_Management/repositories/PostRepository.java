@@ -15,17 +15,9 @@ import java.util.Optional;
 
 public interface PostRepository extends JpaRepository<Post, Long> {
 
-    @Query("SELECT DISTINCT p FROM Post p " +
-            "LEFT JOIN FETCH p.comments c " +
-            "LEFT JOIN FETCH c.author " +
-            "LEFT JOIN FETCH p.postReactions r " +
-            "LEFT JOIN FETCH r.user " +
-            "LEFT JOIN FETCH p.favorites f " +
-            "LEFT JOIN FETCH f.user " +
-            "LEFT JOIN FETCH p.shares s " +
-            "LEFT JOIN FETCH s.user " +
-            "WHERE p.id = :id")
-    Optional<Post> findWithDetailsById(@Param("id") Long id);
+    // PostRepository.java
+    @EntityGraph(attributePaths = "author")
+    Optional<Post> findById(Long id);
     @Query("SELECT p FROM Post p LEFT JOIN FETCH p.author ORDER BY p.createdAt DESC")
     Page<Post> findAllWithAuthors(Pageable pageable);
 
@@ -39,16 +31,6 @@ public interface PostRepository extends JpaRepository<Post, Long> {
     @Modifying
     @Query("UPDATE Post p SET p.viewCount = p.viewCount + 1 WHERE p.id = :id")
     void incrementViewCount(@Param("id") Long id);
-    @EntityGraph(attributePaths = {
-            "author"
-    })
-    // PostRepository.java
-    @Query("SELECT p FROM Post p WHERE p.createdAt > :since ORDER BY p.createdAt DESC")
-    Page<Post> findLatestPosts(@Param("since") Instant since, Pageable pageable);
 
-    @EntityGraph(attributePaths = {
-            "author"
-    })
-    @Query("SELECT p FROM Post p ORDER BY p.createdAt DESC")
-    List<Post> findLatestPostsOrdered(Pageable pageable);
+
 }

@@ -9,14 +9,26 @@ import org.springframework.messaging.handler.annotation.Payload;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
+import java.util.List;
 
 @RestController
 @RequestMapping("/api/messages")
 @RequiredArgsConstructor
 public class MessageController {
+
     private final MessageService messageService;
     private final SimpMessagingTemplate messagingTemplate;
 
+    // GET /api/messages?chatId=123
+    @GetMapping
+    public ResponseEntity<List<MessageDto>> getChatMessages(
+            @RequestParam Long chatId,
+            @RequestParam Long userId) {
+        List<MessageDto> messages = messageService.getChatMessages(chatId, userId);
+        return ResponseEntity.ok(messages);
+    }
+
+    // POST /api/messages (REST fallback)
     @PostMapping
     public ResponseEntity<MessageDto> sendMessage(
             @RequestParam Long chatId,
@@ -29,6 +41,7 @@ public class MessageController {
         return ResponseEntity.ok(message);
     }
 
+    // WebSocket: /app/chat.sendMessage
     @MessageMapping("/chat.sendMessage")
     public void handleChatMessage(@Payload MessageDto messageDto) {
         MessageDto savedMessage = messageService.sendMessage(
@@ -36,7 +49,8 @@ public class MessageController {
                 messageDto.getSender().getId(),
                 messageDto.getContent(),
                 messageDto.getReplyTo() == null ? null : messageDto.getReplyTo().getId(),
-                null); // No file for WebSocket messages
+                null
+        );
         messagingTemplate.convertAndSend("/topic/chat/" + savedMessage.getChatId(), savedMessage);
     }
 }

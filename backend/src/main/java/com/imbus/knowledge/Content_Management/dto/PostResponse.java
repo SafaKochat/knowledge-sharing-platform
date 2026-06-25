@@ -3,9 +3,12 @@ package com.imbus.knowledge.Content_Management.dto;
 
 import com.imbus.knowledge.Content_Management.entities.Post;
 import com.imbus.knowledge.User_Management.dto.UserSummaryDto;
+import com.imbus.knowledge.User_Management.entities.UserRole;
 import lombok.*;
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.stream.Collectors;
 
 @Data
@@ -22,7 +25,7 @@ public class PostResponse {
     private int viewCount;
     private int likeCount;
     private int shareCount;
-    private List<String> tags;
+    private Set<String> tags;
     private LocalDateTime createdAt;
     private LocalDateTime updatedAt;
     private UserSummaryDto author;
@@ -38,52 +41,71 @@ public class PostResponse {
      * Factory method to convert Post entity to PostResponse DTO.
      * Only include data that was fetched (e.g., via @EntityGraph).
      */
-    public static PostResponse fromEntity(Post post, boolean isFavorite) {
+    // PostResponse.java
+    // PostResponse.java
+    public static PostResponse fromEntity(Post post, boolean isFavorite, Map<String, Long> reactionCounts) {
+        if (post == null) return null;
+
         return PostResponse.builder()
                 .id(post.getId())
+                .title(post.getTitle())
                 .content(post.getContent())
                 .imageUrl(post.getImageUrl())
-                .title(post.getTitle())
-                .description(post.getDescription())
                 .category(post.getCategory())
+                .description(post.getDescription())
                 .viewCount(post.getViewCount())
                 .likeCount(post.getLikeCount())
                 .shareCount(post.getShareCount())
-                .tags(post.getTags() != null ? post.getTags() : List.of())
+                .tags(post.getTags() != null ? post.getTags() : Set.of())
                 .createdAt(post.getCreatedAt())
                 .updatedAt(post.getUpdatedAt())
-                .author(UserSummaryDto.fromUser(post.getAuthor()))
+                .linkUrl(post.getLinkUrl())
+
+
+                // ✅ Safe author
+                .author(post.getAuthor() != null
+                        ? UserSummaryDto.fromUser(post.getAuthor())
+                        : UserSummaryDto.builder()
+                        .id(0L)
+                        .name("Anonymous")
+                        .role(UserRole.USER)
+                        .build()
+                )
+
                 .isFavorite(isFavorite)
 
-                // ✅ Safely include comments with author
-                .comments(post.getComments() != null ?
-                        post.getComments().stream()
-                                .map(c -> CommentResponse.builder()
-                                        .id(c.getId())
-                                        .text(c.getText())
-                                        .createdAt(c.getCreatedAt())
-                                        .author(UserSummaryDto.fromUser(c.getAuthor()))
-                                        .build())
-                                .collect(Collectors.toList()) :
-                        List.of())
+                // ✅ Safe comments
+                // PostResponse.java
+                .comments(post.getComments() != null
+                        ? post.getComments().stream()
+                        .map(c -> CommentResponse.builder()
+                                .id(c.getId())
+                                .text(c.getText())
+                                .createdAt(c.getCreatedAt())
+                                .author(c.getAuthor() != null
+                                        ? UserSummaryDto.fromUser(c.getAuthor())
+                                        : UserSummaryDto.builder().name("Deleted User").role(UserRole.USER).build()
+                                )
+                                .build())
+                        .collect(Collectors.toList())
+                        : List.of())
 
-                // ✅ Reactions: emoji only (count not included unless fetched)
-                .reactions(post.getPostReactions() != null ?
-                        post.getPostReactions().stream()
-                                .map(r -> ReactionResponse.builder()
-                                        .emoji(r.getEmoji())
-                                        .build())
-                                .collect(Collectors.toList()) :
-                        List.of())
+                // ✅ Use reaction counts map
+                .reactions(reactionCounts != null ? reactionCounts.entrySet().stream()
+                        .map(e -> ReactionResponse.builder()
+                                .emoji(e.getKey())
+                                .count(e.getValue())
+                                .build())
+                        .collect(Collectors.toList()) : List.of())
 
-                // ✅ Favorites and Shares → return count only
+                // ✅ Counts
                 .favorites(post.getFavorites() != null ? post.getFavorites().size() : 0)
-                .shares(post.getShares() != null ? post.getShares().size() : 0)
-
-                // ✅ Link preview
-                .linkUrl(post.getLinkUrl())
-                .linkPreview(LinkPreviewDto.fromEntity(post.getLinkPreview()))
+                .shares(post.getShareCount())
 
                 .build();
     }
-}
+
+    // Overload for backward compatibility
+    public static PostResponse fromEntity(Post post, boolean isFavorite) {
+        return fromEntity(post, isFavorite, null);
+    }}

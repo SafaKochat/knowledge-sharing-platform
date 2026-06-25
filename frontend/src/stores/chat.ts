@@ -57,12 +57,19 @@ export const useChatStore = defineStore('chat', {
     },
 
     // ✅ Fetch a specific chat by ID
-    async fetchChat(chatId: number) {
-      this.currentChat = await chatApi.getChatById(chatId);
-      this.messages = await chatApi.getChatMessages(chatId);
-      await chatApi.markAsRead(chatId);
-      this.calculateUnreadCount();
-    },
+async fetchChat(chatId: number) {
+  try {
+    this.currentChat = await chatApi.getChatById(chatId);
+    this.messages = await chatApi.getChatMessages(chatId);
+    await chatApi.markAsRead(chatId);
+    this.calculateUnreadCount();
+  } catch (error: any) {
+    console.error('Failed to fetch chat:', error);
+    alert(`Failed to load chat: ${error.message || 'Server error'}`);
+    this.currentChat = null;
+    this.messages = [];
+  }
+},
 
     // ✅ Create 1:1 chat
     async createChat(participantIds: number[]) {
@@ -193,18 +200,18 @@ export const useChatStore = defineStore('chat', {
 
     // ✅ Setup WebSocket listeners
     setupSocketListeners() {
-      socketService.subscribe('/topic/new-message', (incoming: any) => {
-        const message: Omit<Message, 'id' | 'createdAt' | 'isRead'> = {
-          ...incoming,
-          text: incoming.content,
-          sender: incoming.sender,
-          chatId: incoming.chatId,
-          isSent: false,
-          reactions: []
-        };
-
-        this.addMessage(message.chatId, message);
-      });
+       // In chatStore.setupSocketListeners()
+socketService.subscribe('/topic/chat', (incoming: any) => {
+  if (incoming.chatId === this.currentChat?.id) {
+    this.addMessage(incoming.chatId, {
+      ...incoming,
+      text: incoming.content,
+      sender: incoming.sender,
+      isSent: false,
+      reactions: []
+    });
+  }
+});
 
       socketService.subscribe('/topic/reaction', (incoming: any) => {
         const reaction: Reaction = {
